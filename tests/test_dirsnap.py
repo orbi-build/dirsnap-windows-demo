@@ -82,7 +82,18 @@ def test_restore_replaces_readonly_file_with_different_content(tmp_path, capsys)
 
 @pytest.mark.parametrize(
     "bad_path",
-    ["../outside.txt", "/abs.txt", "C:/x.txt", "..\\x.txt", "sub/../../outside.txt"],
+    [
+        "../outside.txt",
+        "/abs.txt",
+        "C:/x.txt",
+        "..\\x.txt",
+        "sub/../../outside.txt",
+        "sub/C:/x.txt",
+        "sub/C:relative.txt",
+        "dir/.. /outside.txt",
+        "dir/NUL.txt",
+        "dir/bad?name.txt",
+    ],
 )
 def test_restore_refuses_paths_outside_directory(tmp_path, capsys, bad_path):
     snapshot = tmp_path / "snap.json"
@@ -128,6 +139,36 @@ def test_restore_rejects_missing_snapshot_without_creating_directory(tmp_path, c
     assert "missing.json" in error
     assert len(error.strip().splitlines()) == 1
     assert not target.exists()
+
+
+def test_restore_replaces_conflicting_files_and_folders(tmp_path, capsys):
+    snapshot = tmp_path / "snap.json"
+    _write_snapshot(snapshot, {"now_file": b"file", "now_dir/child.txt": b"child"})
+    target = tmp_path / "target"
+    (target / "now_file").mkdir(parents=True)
+    (target / "now_file" / "stale.txt").write_bytes(b"stale")
+    (target / "now_dir").write_bytes(b"was a file")
+
+    assert dirsnap.main(["restore", str(snapshot), str(target)]) == 0
+
+    assert (target / "now_file").read_bytes() == b"file"
+    assert (target / "now_dir" / "child.txt").read_bytes() == b"child"
+    assert capsys.readouterr().err == ""
+
+
+def test_restore_keeps_a_case_variant_file_on_case_insensitive_filesystem(tmp_path, capsys):
+    snapshot = tmp_path / "snap.json"
+    content = b"snap"
+    _write_snapshot(snapshot, {"Name.txt": content})
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "name.txt").write_bytes(b"old")
+
+    assert dirsnap.main(["restore", str(snapshot), str(target)]) == 0
+
+    assert len(list(target.iterdir())) == 1
+    assert (target / "Name.txt").read_bytes() == content
+    assert capsys.readouterr().err == ""
 
 
 def test_save_restore_save_produces_identical_snapshot(tmp_path):
