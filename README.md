@@ -1,12 +1,15 @@
 # dirsnap
 
-A small command-line tool that records a directory as one JSON file, on Linux and Windows.
+A small command-line tool that records a directory as one JSON file and restores it, on Linux and Windows (including Git Bash).
 
 ```
 python dirsnap.py save DIRECTORY SNAPSHOT
+python dirsnap.py restore SNAPSHOT DIRECTORY
 ```
 
 File contents are stored byte for byte, so line endings are kept. Paths in the snapshot always use `/`.
+
+`restore` makes `DIRECTORY` contain exactly the files recorded in `SNAPSHOT`: it creates missing folders, writes each file byte for byte, replaces files whose content differs (including read-only files), deletes files that are not in the snapshot, and removes folders left empty. Snapshot paths that would land outside `DIRECTORY` (`..`, absolute paths, and Windows forms such as `C:/x` or `..\x`) are refused with exit code 1 and no changes. An unreadable or invalid snapshot also exits with code 1 and one line on stderr.
 
 ## Why this repository exists
 
